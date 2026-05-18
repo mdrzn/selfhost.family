@@ -1,0 +1,27 @@
+---
+# Top-bar widgets: greeting + system resources at a glance.
+
+- greeting:
+    text_size: xl
+    text: Welcome home.
+
+- datetime:
+    text_size: xl
+    format:
+      timeStyle: short
+      dateStyle: medium
+
+- resources:
+    cpu: true
+    memory: true
+    disk: /
+
+- resources:
+    label: Family data
+    disk:
+      - /mnt/data
+      - /mnt/media
+
+- search:
+    provider: duckduckgo
+    target: _blank

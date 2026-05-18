@@ -1,0 +1,21 @@
+---
+title: Your family cloud
+theme: dark
+color: orange
+background:
+  image: ""
+  blur: sm
+  opacity: 95
+favicon: https://emojicdn.elk.sh/%F0%9F%8F%A0
+headerStyle: clean
+language: en
+target: _blank
+showStats: true
+hideErrors: true
+quicklaunch:
+  searchDescriptions: true
+  hideInternetSearch: false
+  showSearchSuggestions: true
+  hideVisitURL: false
+disableCollapse: false
+fiveColumns: false

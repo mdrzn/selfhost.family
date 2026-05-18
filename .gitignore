@@ -1,0 +1,23 @@
+# Environment + secrets
+.env
+.env.local
+
+# All user data lives here — never commit photos, files, DB dumps, etc.
+data/
+media/
+audiobooks/
+podcasts/
+
+# Backup SSH keys
+backup/ssh/
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Caddy state (cert cache, etc.)
+caddy/data/
+caddy/config/
+
+# Logs
+*.log

@@ -1,0 +1,89 @@
+# =============================================================================
+# selfhost.family — Caddy reverse proxy
+#
+# Caddy listens on 80/443 and auto-provisions Let's Encrypt certs for each
+# subdomain on first request. Every app upstream is on 127.0.0.1 only —
+# Caddy is the single front door.
+#
+# To add your own app:
+#   1. Add a `myapp.{$DOMAIN}` block below pointing at its localhost port.
+#   2. Restart caddy: `docker compose restart caddy`
+# =============================================================================
+
+{
+    email {$ACME_EMAIL}
+}
+
+# ============================================================================
+# Family dashboard — also serves the root domain
+# ============================================================================
+home.{$DOMAIN}, {$DOMAIN}, www.{$DOMAIN} {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:3000
+}
+
+# ============================================================================
+# Photos — Immich
+# ============================================================================
+photos.{$DOMAIN} {
+    encode zstd gzip
+    # Immich uses large uploads + WebSockets for the mobile app
+    request_body {
+        max_size 50000MB
+    }
+    reverse_proxy 127.0.0.1:2283
+}
+
+# ============================================================================
+# Passwords — Vaultwarden
+# ============================================================================
+passwords.{$DOMAIN} {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8081
+}
+
+# ============================================================================
+# Files / calendar / contacts — Nextcloud
+# ============================================================================
+files.{$DOMAIN} {
+    encode zstd gzip
+    request_body {
+        max_size 16000MB
+    }
+    # Nextcloud CalDAV/CardDAV discovery
+    redir /.well-known/carddav /remote.php/dav 301
+    redir /.well-known/caldav /remote.php/dav 301
+    reverse_proxy 127.0.0.1:8083
+}
+
+# ============================================================================
+# Movies + TV — Jellyfin
+# ============================================================================
+media.{$DOMAIN} {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8096
+}
+
+# ============================================================================
+# Audiobooks + podcasts — Audiobookshelf
+# ============================================================================
+books.{$DOMAIN} {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:13378
+}
+
+# ============================================================================
+# DNS adblock admin — AdGuard Home
+# ============================================================================
+dns.{$DOMAIN} {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8084
+}
+
+# ============================================================================
+# Status / uptime — Uptime Kuma
+# ============================================================================
+status.{$DOMAIN} {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:3002
+}

@@ -1,0 +1,6 @@
+---
+# Docker integration: lets Homepage discover containers automatically
+# and show their up/down status.
+
+family-stack:
+  socket: /var/run/docker.sock

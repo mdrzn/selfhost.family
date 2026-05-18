@@ -1,0 +1,53 @@
+---
+# Services shown on the family dashboard. The HOMEPAGE_VAR_DOMAIN env var
+# is interpolated — set DOMAIN in your .env and Homepage picks it up.
+
+- Photos & memories:
+    - Immich:
+        href: https://photos.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Photos and videos, with on-device face recognition.
+        icon: immich.svg
+        siteMonitor: https://photos.{{HOMEPAGE_VAR_DOMAIN}}
+        widget:
+          type: immich
+          url: https://photos.{{HOMEPAGE_VAR_DOMAIN}}
+          key: "{{HOMEPAGE_VAR_IMMICH_API_KEY}}"
+
+- Files & calendar:
+    - Nextcloud:
+        href: https://files.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Files, calendar, contacts, shared notes.
+        icon: nextcloud.svg
+        siteMonitor: https://files.{{HOMEPAGE_VAR_DOMAIN}}
+
+    - Vaultwarden:
+        href: https://passwords.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Family password vault.
+        icon: vaultwarden.svg
+        siteMonitor: https://passwords.{{HOMEPAGE_VAR_DOMAIN}}
+
+- Watching & listening:
+    - Jellyfin:
+        href: https://media.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Movies and TV.
+        icon: jellyfin.svg
+        siteMonitor: https://media.{{HOMEPAGE_VAR_DOMAIN}}
+
+    - Audiobookshelf:
+        href: https://books.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Audiobooks and podcasts.
+        icon: audiobookshelf.svg
+        siteMonitor: https://books.{{HOMEPAGE_VAR_DOMAIN}}
+
+- Network & health:
+    - AdGuard Home:
+        href: https://dns.{{HOMEPAGE_VAR_DOMAIN}}
+        description: DNS adblock + parental controls.
+        icon: adguard-home.svg
+        siteMonitor: https://dns.{{HOMEPAGE_VAR_DOMAIN}}
+
+    - Uptime Kuma:
+        href: https://status.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Is everything up?
+        icon: uptime-kuma.svg
+        siteMonitor: https://status.{{HOMEPAGE_VAR_DOMAIN}}

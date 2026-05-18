@@ -1,0 +1,331 @@
+# =============================================================================
+# selfhost.family — Family Stack
+#
+# What's inside:
+#   caddy            reverse proxy + auto-TLS (Let's Encrypt)
+#   homepage         family-facing landing + system widgets
+#   immich (×4)      photos (Google Photos / iCloud Photos replacement)
+#   vaultwarden      passwords (1Password / iCloud Keychain replacement)
+#   nextcloud (×3)   files + calendar + contacts + notes (Drive/Dropbox)
+#   jellyfin         movies + TV (Plex replacement)
+#   audiobookshelf   audiobooks + podcasts (Audible replacement)
+#   adguardhome      DNS adblock + parental controls (no SaaS equivalent)
+#   uptime-kuma      service health monitoring + alerts
+#   diun             notifies you when container updates are available
+#   backup           encrypted off-site backup to Hetzner Storage Box (restic)
+#
+# NOT in compose (you install on the host):
+#   tailscale        mesh VPN — see docs/02-domain-dns.md
+#
+# All apps bind to 127.0.0.1; Caddy is the only thing exposing 80/443.
+# AdGuard Home additionally exposes 53/tcp+udp on the host.
+#
+# Volumes: bind-mounted under ./data/<app>/ so backups + inspection are easy.
+# Family-uploaded photos/videos/audiobooks/podcasts live under ./media/,
+# ./audiobooks/, ./podcasts/ — outside ./data/ so they can grow on a
+# separate Hetzner Volume if needed.
+# =============================================================================
+
+name: family-stack
+
+x-restart: &restart-policy
+  restart: unless-stopped
+
+x-tz: &tz
+  TZ: ${TZ:-UTC}
+
+services:
+  # ---------------------------------------------------------------------------
+  # Caddy — reverse proxy + auto-TLS for every subdomain
+  # ---------------------------------------------------------------------------
+  caddy:
+    image: caddy:2-alpine
+    container_name: caddy
+    network_mode: host
+    <<: *restart-policy
+    cap_add:
+      - NET_ADMIN
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy/data:/data
+      - ./caddy/config:/config
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+
+  # ---------------------------------------------------------------------------
+  # Homepage — family dashboard with system widgets (disk, RAM, CPU)
+  # ---------------------------------------------------------------------------
+  homepage:
+    image: ghcr.io/gethomepage/homepage:latest
+    container_name: homepage
+    <<: *restart-policy
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      <<: *tz
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      HOMEPAGE_ALLOWED_HOSTS: "home.${DOMAIN},${DOMAIN}"
+    volumes:
+      - ./homepage/config:/app/config
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  # ---------------------------------------------------------------------------
+  # Immich — photos + videos + ML
+  # ---------------------------------------------------------------------------
+  immich-server:
+    image: ghcr.io/immich-app/immich-server:release
+    container_name: immich-server
+    <<: *restart-policy
+    ports:
+      - "127.0.0.1:2283:2283"
+    volumes:
+      - ./data/immich/library:/usr/src/app/upload
+      - /etc/localtime:/etc/localtime:ro
+    environment:
+      <<: *tz
+      DB_HOSTNAME: immich-postgres
+      DB_USERNAME: immich
+      DB_PASSWORD: ${IMMICH_DB_PASSWORD}
+      DB_DATABASE_NAME: immich
+      REDIS_HOSTNAME: immich-redis
+      IMMICH_TELEMETRY_INCLUDE: none
+    depends_on:
+      immich-postgres:
+        condition: service_healthy
+      immich-redis:
+        condition: service_started
+
+  immich-machine-learning:
+    image: ghcr.io/immich-app/immich-machine-learning:release
+    container_name: immich-ml
+    <<: *restart-policy
+    volumes:
+      - ./data/immich/model-cache:/cache
+    environment:
+      <<: *tz
+
+  immich-redis:
+    image: docker.io/redis:6.2-alpine
+    container_name: immich-redis
+    <<: *restart-policy
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+    volumes:
+      - ./data/immich/redis:/data
+
+  immich-postgres:
+    image: ghcr.io/immich-app/postgres:14-vectorchord0.3.0
+    container_name: immich-postgres
+    <<: *restart-policy
+    environment:
+      POSTGRES_USER: immich
+      POSTGRES_PASSWORD: ${IMMICH_DB_PASSWORD}
+      POSTGRES_DB: immich
+      POSTGRES_INITDB_ARGS: --data-checksums
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U immich -d immich"]
+      interval: 10s
+      retries: 6
+    volumes:
+      - ./data/immich/postgres:/var/lib/postgresql/data
+
+  # ---------------------------------------------------------------------------
+  # Vaultwarden — Bitwarden-compatible password manager
+  # ---------------------------------------------------------------------------
+  vaultwarden:
+    image: vaultwarden/server:latest
+    container_name: vaultwarden
+    <<: *restart-policy
+    ports:
+      - "127.0.0.1:8081:80"
+    environment:
+      <<: *tz
+      DOMAIN: https://passwords.${DOMAIN}
+      SIGNUPS_ALLOWED: ${VAULTWARDEN_SIGNUPS_ALLOWED:-true}
+      ADMIN_TOKEN: ${VAULTWARDEN_ADMIN_TOKEN}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURITY: starttls
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    volumes:
+      - ./data/vaultwarden:/data
+
+  # ---------------------------------------------------------------------------
+  # Nextcloud — files, calendar, contacts, notes
+  # ---------------------------------------------------------------------------
+  nextcloud:
+    image: nextcloud:apache
+    container_name: nextcloud
+    <<: *restart-policy
+    ports:
+      - "127.0.0.1:8083:80"
+    environment:
+      <<: *tz
+      MYSQL_HOST: nextcloud-db
+      MYSQL_DATABASE: nextcloud
+      MYSQL_USER: nextcloud
+      MYSQL_PASSWORD: ${NEXTCLOUD_DB_PASSWORD}
+      REDIS_HOST: nextcloud-redis
+      NEXTCLOUD_ADMIN_USER: ${NEXTCLOUD_ADMIN_USER:-admin}
+      NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD}
+      NEXTCLOUD_TRUSTED_DOMAINS: "files.${DOMAIN}"
+      OVERWRITEPROTOCOL: https
+      OVERWRITEHOST: "files.${DOMAIN}"
+      OVERWRITECLIURL: "https://files.${DOMAIN}"
+      TRUSTED_PROXIES: 127.0.0.1
+    volumes:
+      - ./data/nextcloud/html:/var/www/html
+    depends_on:
+      nextcloud-db:
+        condition: service_healthy
+      nextcloud-redis:
+        condition: service_started
+
+  nextcloud-db:
+    image: mariadb:11
+    container_name: nextcloud-db
+    <<: *restart-policy
+    command: --transaction-isolation=READ-COMMITTED --log-bin=binlog --binlog-format=ROW
+    environment:
+      MYSQL_ROOT_PASSWORD: ${NEXTCLOUD_DB_PASSWORD}
+      MYSQL_DATABASE: nextcloud
+      MYSQL_USER: nextcloud
+      MYSQL_PASSWORD: ${NEXTCLOUD_DB_PASSWORD}
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+    volumes:
+      - ./data/nextcloud/db:/var/lib/mysql
+
+  nextcloud-redis:
+    image: redis:7-alpine
+    container_name: nextcloud-redis
+    <<: *restart-policy
+    volumes:
+      - ./data/nextcloud/redis:/data
+
+  # ---------------------------------------------------------------------------
+  # Jellyfin — movies + TV
+  # ---------------------------------------------------------------------------
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    <<: *restart-policy
+    user: "${PUID:-1000}:${PGID:-1000}"
+    ports:
+      - "127.0.0.1:8096:8096"
+    volumes:
+      - ./data/jellyfin/config:/config
+      - ./data/jellyfin/cache:/cache
+      - ./media:/media:ro
+    environment:
+      <<: *tz
+      JELLYFIN_PublishedServerUrl: "https://media.${DOMAIN}"
+
+  # ---------------------------------------------------------------------------
+  # Audiobookshelf — audiobooks + podcasts
+  # ---------------------------------------------------------------------------
+  audiobookshelf:
+    image: ghcr.io/advplyr/audiobookshelf:latest
+    container_name: audiobookshelf
+    <<: *restart-policy
+    ports:
+      - "127.0.0.1:13378:80"
+    volumes:
+      - ./data/audiobookshelf/config:/config
+      - ./data/audiobookshelf/metadata:/metadata
+      - ./audiobooks:/audiobooks
+      - ./podcasts:/podcasts
+    environment:
+      <<: *tz
+
+  # ---------------------------------------------------------------------------
+  # AdGuard Home — DNS adblock + parental controls
+  # First-time setup: visit http://<server-ip>:3001 to configure, then it'll
+  # move to port 80 (mapped to 8084 below).
+  # ---------------------------------------------------------------------------
+  adguardhome:
+    image: adguard/adguardhome:latest
+    container_name: adguardhome
+    <<: *restart-policy
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "127.0.0.1:3001:3000"   # initial setup wizard (delete after first run)
+      - "127.0.0.1:8084:80"     # admin UI after initial setup
+    volumes:
+      - ./data/adguardhome/work:/opt/adguardhome/work
+      - ./data/adguardhome/conf:/opt/adguardhome/conf
+
+  # ---------------------------------------------------------------------------
+  # Uptime Kuma — service monitoring + alerts
+  # ---------------------------------------------------------------------------
+  uptime-kuma:
+    image: louislam/uptime-kuma:1
+    container_name: uptime-kuma
+    <<: *restart-policy
+    ports:
+      - "127.0.0.1:3002:3001"
+    volumes:
+      - ./data/uptime-kuma:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  # ---------------------------------------------------------------------------
+  # Diun — notifies you when container images have updates available
+  # (Does NOT auto-pull. You decide when to update.)
+  # ---------------------------------------------------------------------------
+  diun:
+    image: crazymax/diun:latest
+    container_name: diun
+    <<: *restart-policy
+    command: serve
+    volumes:
+      - ./data/diun:/data
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      <<: *tz
+      LOG_LEVEL: info
+      DIUN_WATCH_WORKERS: 5
+      DIUN_WATCH_SCHEDULE: "0 6 * * *"
+      DIUN_WATCH_JITTER: 30s
+      DIUN_PROVIDERS_DOCKER: "true"
+      DIUN_PROVIDERS_DOCKER_WATCHBYDEFAULT: "true"
+      DIUN_NOTIF_TELEGRAM_TOKEN: ${DIUN_TELEGRAM_TOKEN:-}
+      DIUN_NOTIF_TELEGRAM_CHATIDS: ${DIUN_TELEGRAM_CHATIDS:-}
+
+  # ---------------------------------------------------------------------------
+  # Backup — restic to Hetzner Storage Box, nightly at 03:00.
+  # Keeps: 7 daily, 4 weekly, 6 monthly snapshots.
+  # ---------------------------------------------------------------------------
+  backup:
+    image: mazzolino/restic:latest
+    container_name: backup
+    <<: *restart-policy
+    hostname: family-stack
+    environment:
+      <<: *tz
+      RUN_ON_STARTUP: "false"
+      BACKUP_CRON: "0 3 * * *"
+      RESTIC_REPOSITORY: "sftp:${HETZNER_STORAGE_USER}@${HETZNER_STORAGE_HOST}:/backups/family-stack"
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD}
+      RESTIC_BACKUP_SOURCES: /source
+      RESTIC_BACKUP_ARGS: >-
+        --tag scheduled
+        --exclude='**/cache/**'
+        --exclude='**/model-cache/**'
+        --exclude='**/redis/**'
+      RESTIC_FORGET_ARGS: >-
+        --keep-daily 7
+        --keep-weekly 4
+        --keep-monthly 6
+        --prune
+      SSH_HOST_NAMES: ${HETZNER_STORAGE_HOST}
+      SSH_PORT: 23
+    volumes:
+      - ./data:/source/data:ro
+      - ./backup/ssh:/root/.ssh:ro

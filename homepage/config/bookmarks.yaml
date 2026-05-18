@@ -1,0 +1,11 @@
+---
+# Quick links shown in a sidebar. Customize freely.
+
+- Family stack:
+    - GitHub repo:
+        - abbr: GH
+          href: https://github.com/mdrzn/selfhost.family
+
+    - Project site:
+        - abbr: SF
+          href: https://selfhost.family
