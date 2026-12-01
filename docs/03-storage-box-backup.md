@@ -85,9 +85,10 @@ cp .env.example .env
 # Or do it manually after setup:
 docker compose stop
 docker compose run --rm -v "$PWD/restore:/restore" backup restore latest --target /restore
-# The snapshot holds data/ and your settings (.env) under restore/source/
-rsync -a restore/source/data/ data/
-cp restore/source/config/.env .env
+# The snapshot holds data/ and your settings (.env) under restore/source/.
+# Swap whole folders: merging into a fresh install's data can leave stray database files.
+mv data data.new-install && mv restore/source/data data
+cp .env .env.new-install && cp restore/source/config/.env .env
 docker compose up -d
 ```
 
