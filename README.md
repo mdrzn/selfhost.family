@@ -305,8 +305,8 @@ Stuck on something not in the docs? Open an issue:
 
 ## License
 
-MIT — fork, adapt, share. If you make a meaningful improvement, a PR back
-would be great but isn't required.
+AGPL-3.0-or-later — fork, adapt, share. If you run a modified version for
+others, share your changes under the same license; a PR back is always welcome.
 
 ---
 
