@@ -179,21 +179,21 @@ installed) can now reach `https://photos.YOURDOMAIN` from anywhere.
 Don't wait until 03:00 — run a manual backup now:
 
 ```bash
-docker compose run --rm backup backup
+docker compose exec backup backup
 ```
 
 Then verify the snapshot landed:
 
 ```bash
-docker compose run --rm backup restic snapshots
+docker compose run --rm backup snapshots
 ```
 
 And do a partial restore-drill (recommended before you trust it with
 your family memories):
 
 ```bash
-docker compose run --rm backup restic restore latest \
-  --target /restore-test \
+docker compose run --rm -v "$PWD/restore-test:/restore-test" \
+  backup restore latest --target /restore-test \
   --include /source/data/vaultwarden
 ```
 

@@ -48,12 +48,12 @@ You haven't really got backups until you've restored from them.
 
 ```bash
 # 1. List available snapshots.
-docker compose run --rm backup restic snapshots
+docker compose run --rm backup snapshots
 
 # 2. Restore the latest snapshot to a test directory (in the container).
 docker compose run --rm \
   -v $(pwd)/restore-test:/restore \
-  backup restic restore latest --target /restore
+  backup restore latest --target /restore
 
 # 3. Inspect.
 ls -la restore-test/source/data/
@@ -84,7 +84,10 @@ cp .env.example .env
 
 # Or do it manually after setup:
 docker compose stop
-docker compose run --rm backup restic restore latest --target /
+docker compose run --rm -v "$PWD/restore:/restore" backup restore latest --target /restore
+# The snapshot holds data/ and your settings (.env) under restore/source/
+rsync -a restore/source/data/ data/
+cp restore/source/config/.env .env
 docker compose up -d
 ```
 

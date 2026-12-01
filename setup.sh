@@ -100,6 +100,10 @@ else
 fi
 
 # Touch known_hosts and pre-trust the Storage Box (best-effort).
+# The Storage Box serves SFTP on port 23; the backup container reads this config.
+printf 'Host *.your-storagebox.de\n  Port 23\n  IdentityFile /root/.ssh/id_ed25519\n  IdentitiesOnly yes\n' > backup/ssh/config
+chmod 600 backup/ssh/config
+
 if [ ! -s backup/ssh/known_hosts ]; then
   if ssh-keyscan -p 23 -H "$HETZNER_STORAGE_HOST" >> backup/ssh/known_hosts 2>/dev/null; then
     green "✓ Recorded $HETZNER_STORAGE_HOST in known_hosts"
@@ -126,17 +130,14 @@ read -rp "Press ENTER once you've added the key to the Storage Box… "
 
 # ---------- 4. initialize restic repo ---------------------------------------
 header "Initializing encrypted backup repository"
-if docker compose run --rm backup restic snapshots >/dev/null 2>&1; then
-  green "✓ Backup repository already initialized."
+# The backup image creates the repository on first contact if it is missing.
+if docker compose run --rm backup snapshots >/dev/null 2>&1; then
+  green "✓ Encrypted backup repository ready at sftp:${HETZNER_STORAGE_USER}@${HETZNER_STORAGE_HOST}:backups/family-stack"
+  yellow "  ⚠  Save your RESTIC_PASSWORD somewhere safe. Without it you cannot restore."
 else
-  if docker compose run --rm backup restic init; then
-    green "✓ Encrypted repo initialized at sftp:${HETZNER_STORAGE_USER}@${HETZNER_STORAGE_HOST}:/backups/family-stack"
-    yellow "  ⚠  Save your RESTIC_PASSWORD somewhere safe. Without it you cannot restore."
-  else
-    red "Could not init backup repo. Most common cause: SSH key not yet trusted by Storage Box."
-    red "Re-run this script once the key is added."
-    exit 1
-  fi
+  red "Could not reach the backup repository. Most common cause: the SSH key isn't on the Storage Box yet,"
+  red "or SSH support is switched off in its settings. Re-run this script once that's fixed."
+  exit 1
 fi
 
 # ---------- 5. pull + start -------------------------------------------------
@@ -173,7 +174,7 @@ cat <<EOF
       then it'll move to https://dns.${DOMAIN}.
     • Set up Tailscale on the host: see docs/02-domain-dns.md.
     • Test a backup right now (instead of waiting for 03:00):
-        docker compose run --rm backup backup
+        docker compose exec backup backup
 
   Save .env somewhere safe — it contains your secrets.
 

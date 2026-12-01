@@ -218,13 +218,13 @@ docker compose pull && docker compose up -d
 docker compose restart nextcloud
 
 # Run an on-demand backup right now (don't wait for 03:00 cron)
-docker compose run --rm backup backup
+docker compose exec backup backup
 
 # List backups in Hetzner Storage Box
-docker compose run --rm backup restic snapshots
+docker compose run --rm backup snapshots
 
 # Restore drill (do this once before you need it)
-docker compose run --rm backup restic restore latest --target /restore-test
+docker compose run --rm -v "$PWD/restore-test:/restore-test" backup restore latest --target /restore-test
 ```
 
 ---

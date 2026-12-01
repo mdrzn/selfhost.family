@@ -50,6 +50,8 @@ APPS = [
 ]
 PANEL_PORT = 9443  # this setup page, on the tailnet, after setup
 
+SSH_CONFIG = "Host *.your-storagebox.de\n  Port 23\n  IdentityFile /root/.ssh/id_ed25519\n  IdentitiesOnly yes\n"
+
 lock = threading.RLock()
 memory = {"password": None}  # the family password lives only in memory
 ts_proc = {"url": None, "error": None, "started": False}
@@ -83,12 +85,10 @@ def update_state(**changes):
 
 
 def claim_window_open():
+    # The window starts at the file's modification time, so `touch` reopens it.
     try:
-        with open(CLAIM_FILE) as f:
-            started = int(f.read().strip() or "0")
-        if started == 0:
-            started = int(os.path.getmtime(CLAIM_FILE))
-    except (OSError, ValueError):
+        started = os.path.getmtime(CLAIM_FILE)
+    except OSError:
         return DRY
     return time.time() - started < CLAIM_WINDOW
 
@@ -217,6 +217,11 @@ def setup_backup(host, user, password):
     code, out = run(["ssh", *ssh_opts, "-i", key, "-o", "BatchMode=yes", f"{user}@{host}", "ls"], timeout=60)
     if code != 0:
         return False, "The key was sent but the Storage Box doesn't accept it yet. Wait a minute and try again."
+    # The backup container reads this: the Storage Box serves SFTP on port 23.
+    if not DRY:
+        with open(os.path.join(STACK, "backup", "ssh", "config"), "w") as f:
+            f.write(SSH_CONFIG)
+        os.chmod(os.path.join(STACK, "backup", "ssh", "config"), 0o600)
     return True, ""
 
 
@@ -412,11 +417,10 @@ def run_install():
         # 6. backup repository
         step("backup")
         if state.get("backup", {}).get("status") == "ok":
-            code, _ = run(["docker", "compose", "run", "--rm", "backup", "restic", "snapshots"], log=log, timeout=300)
+            # The image creates the repository on first contact; extra arguments go straight to restic.
+            code, _ = run(["docker", "compose", "run", "--rm", "backup", "snapshots"], log=log, timeout=300)
             if code != 0:
-                code, _ = run(["docker", "compose", "run", "--rm", "backup", "restic", "init"], log=log, timeout=300)
-                if code != 0:
-                    progress["notes"].append(("Backup", "Couldn't create the backup repository. Open the panel later and press Retry."))
+                progress["notes"].append(("Backup", "Couldn't reach the backup repository. See selfhost.family/guides/troubleshooting/."))
         finish("backup")
 
         # AdGuard binds DNS to the Tailscale address; after a reboot, start it once that address exists.
@@ -547,7 +551,7 @@ def p_backup(error="", form=None):
 <p class="hint">Used once to install a backup key, then forgotten.</p>
 <div class="row"><button class="btn" type="submit" name="action" value="save">Connect →</button></div></form>
 <form method="post" action="/backup"><button class="btn ghost" type="submit" name="action" value="skip">Skip for now</button>
-<p class="hint">Without a backup, a broken server means lost photos. You can add it later from the panel.</p></form>""", step=1)
+<p class="hint">Without a backup, a broken server means lost photos. You can add it later: see selfhost.family/guides/backup/.</p></form>""", step=1)
 
 
 def p_tailscale(state):

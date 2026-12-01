@@ -24,7 +24,9 @@
 #   * Domain (profile "domain"): Caddy exposes 80/443 with Let's Encrypt
 #     certificates on subdomains of your own domain.
 # The off-site backup runs only with the "backup" profile.
-# AdGuard Home exposes DNS on port 53 of DNS_BIND (Tailscale IP or 0.0.0.0).
+# AdGuard Home exposes DNS on port 53 of DNS_BIND: the Tailscale IP (browser
+# setup) or 127.0.0.1 by default. Never 0.0.0.0 on a public server: it would be
+# an open resolver, and Docker bypasses ufw.
 #
 # Volumes: bind-mounted under ./data/<app>/ so backups + inspection are easy.
 # Family-uploaded photos/videos/audiobooks/podcasts live under ./media/,
@@ -269,8 +271,8 @@ services:
     container_name: adguardhome
     <<: *restart-policy
     ports:
-      - "${DNS_BIND:-0.0.0.0}:53:53/tcp"
-      - "${DNS_BIND:-0.0.0.0}:53:53/udp"
+      - "${DNS_BIND:-127.0.0.1}:53:53/tcp"
+      - "${DNS_BIND:-127.0.0.1}:53:53/udp"
       - "127.0.0.1:3001:3000"   # initial setup wizard (delete after first run)
       - "127.0.0.1:8084:80"     # admin UI after initial setup
     volumes:
@@ -315,6 +317,10 @@ services:
 
   # ---------------------------------------------------------------------------
   # Backup — restic to Hetzner Storage Box, nightly at 03:00.
+  # The Storage Box speaks SFTP on port 23; ./backup/ssh/config sets that port
+  # (the resticker image has no port setting). The image creates the repository
+  # on first run, and passes extra arguments straight to restic:
+  #   docker compose run --rm backup snapshots      (not "... backup restic snapshots")
   # Keeps: 7 daily, 4 weekly, 6 monthly snapshots.
   # ---------------------------------------------------------------------------
   backup:
@@ -327,21 +333,20 @@ services:
       <<: *tz
       RUN_ON_STARTUP: "false"
       BACKUP_CRON: "0 3 * * *"
-      RESTIC_REPOSITORY: "sftp:${HETZNER_STORAGE_USER}@${HETZNER_STORAGE_HOST}:/backups/family-stack"
+      RESTIC_REPOSITORY: "sftp:${HETZNER_STORAGE_USER}@${HETZNER_STORAGE_HOST}:backups/family-stack"
       RESTIC_PASSWORD: ${RESTIC_PASSWORD}
       RESTIC_BACKUP_SOURCES: /source
       RESTIC_BACKUP_ARGS: >-
         --tag scheduled
-        --exclude='**/cache/**'
-        --exclude='**/model-cache/**'
-        --exclude='**/redis/**'
+        --exclude=**/cache/**
+        --exclude=**/model-cache/**
+        --exclude=**/redis/**
       RESTIC_FORGET_ARGS: >-
         --keep-daily 7
         --keep-weekly 4
         --keep-monthly 6
         --prune
-      SSH_HOST_NAMES: ${HETZNER_STORAGE_HOST}
-      SSH_PORT: 23
     volumes:
       - ./data:/source/data:ro
+      - ./.env:/source/config/.env:ro      # settings + passwords, needed to rebuild the server
       - ./backup/ssh:/root/.ssh:ro
