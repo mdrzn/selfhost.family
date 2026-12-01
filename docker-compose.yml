@@ -14,11 +14,17 @@
 #   diun             notifies you when container updates are available
 #   backup           encrypted off-site backup to Hetzner Storage Box (restic)
 #
-# NOT in compose (you install on the host):
-#   tailscale        mesh VPN — see docs/02-domain-dns.md
+# NOT in compose (installed on the host):
+#   tailscale        private network for the family's devices
 #
-# All apps bind to 127.0.0.1; Caddy is the only thing exposing 80/443.
-# AdGuard Home additionally exposes 53/tcp+udp on the host.
+# Two ways to reach the apps (set by COMPOSE_PROFILES in .env):
+#   * Tailscale (default for the browser setup): every app binds to 127.0.0.1
+#     and `tailscale serve` publishes it on https://<server>.<tailnet>.ts.net:<port>
+#     to the family's devices only. No domain, no public ports.
+#   * Domain (profile "domain"): Caddy exposes 80/443 with Let's Encrypt
+#     certificates on subdomains of your own domain.
+# The off-site backup runs only with the "backup" profile.
+# AdGuard Home exposes DNS on port 53 of DNS_BIND (Tailscale IP or 0.0.0.0).
 #
 # Volumes: bind-mounted under ./data/<app>/ so backups + inspection are easy.
 # Family-uploaded photos/videos/audiobooks/podcasts live under ./media/,
@@ -41,6 +47,7 @@ services:
   caddy:
     image: caddy:2-alpine
     container_name: caddy
+    profiles: ["domain"]
     network_mode: host
     <<: *restart-policy
     cap_add:
@@ -66,7 +73,15 @@ services:
       <<: *tz
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
-      HOMEPAGE_ALLOWED_HOSTS: "home.${DOMAIN},${DOMAIN}"
+      HOMEPAGE_ALLOWED_HOSTS: "${HOMEPAGE_ALLOWED_HOSTS:-home.${DOMAIN},${DOMAIN}}"
+      HOMEPAGE_VAR_URL_PHOTOS: ${URL_PHOTOS:-https://photos.${DOMAIN}}
+      HOMEPAGE_VAR_URL_FILES: ${URL_FILES:-https://files.${DOMAIN}}
+      HOMEPAGE_VAR_URL_PASSWORDS: ${URL_PASSWORDS:-https://passwords.${DOMAIN}}
+      HOMEPAGE_VAR_URL_MEDIA: ${URL_MEDIA:-https://media.${DOMAIN}}
+      HOMEPAGE_VAR_URL_BOOKS: ${URL_BOOKS:-https://books.${DOMAIN}}
+      HOMEPAGE_VAR_URL_DNS: ${URL_DNS:-https://dns.${DOMAIN}}
+      HOMEPAGE_VAR_URL_STATUS: ${URL_STATUS:-https://status.${DOMAIN}}
+      HOMEPAGE_VAR_IMMICH_API_KEY: ${IMMICH_API_KEY:-}
     volumes:
       - ./homepage/config:/app/config
       - /var/run/docker.sock:/var/run/docker.sock:ro
@@ -143,7 +158,7 @@ services:
       - "127.0.0.1:8081:80"
     environment:
       <<: *tz
-      DOMAIN: https://passwords.${DOMAIN}
+      DOMAIN: ${URL_PASSWORDS:-https://passwords.${DOMAIN}}
       SIGNUPS_ALLOWED: ${VAULTWARDEN_SIGNUPS_ALLOWED:-true}
       ADMIN_TOKEN: ${VAULTWARDEN_ADMIN_TOKEN}
       SMTP_HOST: ${SMTP_HOST:-}
@@ -173,11 +188,11 @@ services:
       REDIS_HOST: nextcloud-redis
       NEXTCLOUD_ADMIN_USER: ${NEXTCLOUD_ADMIN_USER:-admin}
       NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD}
-      NEXTCLOUD_TRUSTED_DOMAINS: "files.${DOMAIN}"
+      NEXTCLOUD_TRUSTED_DOMAINS: "${NEXTCLOUD_HOST:-files.${DOMAIN}}"
       OVERWRITEPROTOCOL: https
-      OVERWRITEHOST: "files.${DOMAIN}"
-      OVERWRITECLIURL: "https://files.${DOMAIN}"
-      TRUSTED_PROXIES: 127.0.0.1
+      OVERWRITEHOST: "${NEXTCLOUD_HOST:-files.${DOMAIN}}"
+      OVERWRITECLIURL: "${URL_FILES:-https://files.${DOMAIN}}"
+      TRUSTED_PROXIES: "127.0.0.1 172.16.0.0/12"
     volumes:
       - ./data/nextcloud/html:/var/www/html
     depends_on:
@@ -225,7 +240,7 @@ services:
       - ./media:/media:ro
     environment:
       <<: *tz
-      JELLYFIN_PublishedServerUrl: "https://media.${DOMAIN}"
+      JELLYFIN_PublishedServerUrl: "${URL_MEDIA:-https://media.${DOMAIN}}"
 
   # ---------------------------------------------------------------------------
   # Audiobookshelf — audiobooks + podcasts
@@ -254,8 +269,8 @@ services:
     container_name: adguardhome
     <<: *restart-policy
     ports:
-      - "53:53/tcp"
-      - "53:53/udp"
+      - "${DNS_BIND:-0.0.0.0}:53:53/tcp"
+      - "${DNS_BIND:-0.0.0.0}:53:53/udp"
       - "127.0.0.1:3001:3000"   # initial setup wizard (delete after first run)
       - "127.0.0.1:8084:80"     # admin UI after initial setup
     volumes:
@@ -305,6 +320,7 @@ services:
   backup:
     image: mazzolino/restic:latest
     container_name: backup
+    profiles: ["backup"]
     <<: *restart-policy
     hostname: family-stack
     environment:

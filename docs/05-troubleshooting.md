@@ -66,20 +66,20 @@ make it permanent.
 
 ## Immich is slow / running out of memory
 
-CX22's 4 GB RAM is tight when `immich-machine-learning` is doing
+A server with 4 GB of RAM is tight when `immich-machine-learning` is doing
 face/object recognition on a backlog of photos.
 
 **During a bulk migration**, stop ML temporarily:
 
 ```bash
-docker compose stop immich-ml
+docker compose stop immich-machine-learning
 # Run your upload (immich-go etc.)
-docker compose start immich-ml
+docker compose start immich-machine-learning
 # ML catches up overnight.
 ```
 
-**Long-term**: upgrade to CX32 (€7.51/mo, 8 GB) if you have a heavy
-library or a big family. Resize a Hetzner CX in place via the panel —
+**Long-term**: use a server with 8 GB of RAM, such as a CX33, if you have
+a heavy library or a big family. Resize a Hetzner CX in place via the panel —
 no reinstall needed.
 
 ## A docker volume filled up the disk

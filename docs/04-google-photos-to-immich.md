@@ -104,9 +104,9 @@ are JSON metadata, not images).
   rejecting big uploads. The `Caddyfile` already sets `request_body
   max_size 50000MB` for `photos.*` — restart Caddy:
   `docker compose restart caddy`.
-- **Memory error during ML processing** — CX22 (4 GB) struggles with
-  large libraries. Stop `immich-machine-learning` during bulk upload:
-  `docker compose stop immich-ml`. Start it back up after — it'll
+- **Memory error during ML processing** — servers with 4 GB of RAM struggle
+  with large libraries. Stop `immich-machine-learning` during bulk upload:
+  `docker compose stop immich-machine-learning`. Start it back up after — it'll
   catch up over the next day.
 - **Live Photos / Motion Photos** show as separate files — known
   Immich limitation. There's an ongoing project to merge them.

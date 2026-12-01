@@ -1,0 +1,13 @@
+[Unit]
+Description=selfhost.family browser setup
+After=network-online.target docker.service tailscaled.service
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/family-stack
+ExecStart=/usr/bin/python3 /opt/family-stack/setup/wizard.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

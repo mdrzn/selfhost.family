@@ -10,9 +10,8 @@ a new server:
 - **Location:** the datacenter closest to your family (Falkenstein,
   Nuremberg, Helsinki, Ashburn for US).
 - **Image:** Debian 12 (Bookworm) — what we test against.
-- **Type:** **CX22** (2 vCPU, 4 GB, 40 GB SSD, 20 TB traffic — €4.51/mo).
-  Bump to CX32 (€7.51/mo) if you have >4 people, heavy media, or
-  large photo libraries.
+- **Type:** **CX33** (4 vCPU, 8 GB RAM, 80 GB disk, €8.99/mo excluding VAT
+  on 30 Nov 2026; often sold out). Any type with 8 GB RAM works.
 - **SSH key:** add yours (don't use password auth — it's noisier than
   a tween's TikTok feed for SSH bots).
 - **Cloud config (user data):** OPTIONAL — see "First-boot cloud-init"
@@ -27,8 +26,8 @@ Note the IPv4 address (you'll need it for DNS in step 3).
 ## 2. Buy the Storage Box
 
 Same Hetzner account: [robot.hetzner.com/storage](https://robot.hetzner.com/storage).
-Order a **BX11** Storage Box (1 TB, €3.80/mo). For libraries over
-~500 GB, go BX21 (5 TB, €11.50/mo).
+Order a **BX11** Storage Box (1 TB, €3.20/mo excluding VAT on 30 Nov 2026).
+For libraries over ~500 GB, go BX21 (5 TB, €10.90/mo).
 
 After purchase, in the Storage Box's settings, **enable SSH support**.
 We'll add an SSH key in step 5.

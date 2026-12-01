@@ -21,3 +21,9 @@ caddy/config/
 
 # Logs
 *.log
+
+# Browser setup runtime state (written on the server)
+setup/state.json
+setup/claim-open
+__pycache__/
+*.pyc

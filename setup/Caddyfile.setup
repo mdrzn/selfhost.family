@@ -1,0 +1,16 @@
+# HTTPS for the browser setup, on the server's bare IP address.
+# Let's Encrypt issues IP-address certificates only with the 6-day
+# "shortlived" profile (generally available since January 2026).
+https://{$PUBLIC_IP} {
+	tls {
+		issuer acme {
+			profile shortlived
+		}
+	}
+	reverse_proxy 127.0.0.1:8088
+}
+
+# Plain http://<IP> (what people type) goes to the HTTPS page.
+http:// {
+	redir https://{$PUBLIC_IP}{uri} 302
+}

@@ -1,53 +1,55 @@
 ---
-# Services shown on the family dashboard. The HOMEPAGE_VAR_DOMAIN env var
-# is interpolated — set DOMAIN in your .env and Homepage picks it up.
+# Services shown on the family dashboard. Each app's address comes from a
+# HOMEPAGE_VAR_URL_* variable (set in docker-compose.yml from .env), so the
+# same file works with your own domain or with Tailscale addresses.
+# Health checks use the internal container names, which work in both modes.
 
 - Photos & memories:
     - Immich:
-        href: https://photos.{{HOMEPAGE_VAR_DOMAIN}}
+        href: "{{HOMEPAGE_VAR_URL_PHOTOS}}"
         description: Photos and videos, with on-device face recognition.
         icon: immich.svg
-        siteMonitor: https://photos.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: http://immich-server:2283
         widget:
           type: immich
-          url: https://photos.{{HOMEPAGE_VAR_DOMAIN}}
+          url: http://immich-server:2283
           key: "{{HOMEPAGE_VAR_IMMICH_API_KEY}}"
 
 - Files & calendar:
     - Nextcloud:
-        href: https://files.{{HOMEPAGE_VAR_DOMAIN}}
+        href: "{{HOMEPAGE_VAR_URL_FILES}}"
         description: Files, calendar, contacts, shared notes.
         icon: nextcloud.svg
-        siteMonitor: https://files.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: http://nextcloud:80
 
     - Vaultwarden:
-        href: https://passwords.{{HOMEPAGE_VAR_DOMAIN}}
+        href: "{{HOMEPAGE_VAR_URL_PASSWORDS}}"
         description: Family password vault.
         icon: vaultwarden.svg
-        siteMonitor: https://passwords.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: http://vaultwarden:80
 
 - Watching & listening:
     - Jellyfin:
-        href: https://media.{{HOMEPAGE_VAR_DOMAIN}}
+        href: "{{HOMEPAGE_VAR_URL_MEDIA}}"
         description: Movies and TV.
         icon: jellyfin.svg
-        siteMonitor: https://media.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: http://jellyfin:8096
 
     - Audiobookshelf:
-        href: https://books.{{HOMEPAGE_VAR_DOMAIN}}
+        href: "{{HOMEPAGE_VAR_URL_BOOKS}}"
         description: Audiobooks and podcasts.
         icon: audiobookshelf.svg
-        siteMonitor: https://books.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: http://audiobookshelf:80
 
 - Network & health:
     - AdGuard Home:
-        href: https://dns.{{HOMEPAGE_VAR_DOMAIN}}
+        href: "{{HOMEPAGE_VAR_URL_DNS}}"
         description: DNS adblock + parental controls.
         icon: adguard-home.svg
-        siteMonitor: https://dns.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: http://adguardhome:80
 
     - Uptime Kuma:
-        href: https://status.{{HOMEPAGE_VAR_DOMAIN}}
+        href: "{{HOMEPAGE_VAR_URL_STATUS}}"
         description: Is everything up?
         icon: uptime-kuma.svg
-        siteMonitor: https://status.{{HOMEPAGE_VAR_DOMAIN}}
+        siteMonitor: http://uptime-kuma:3001

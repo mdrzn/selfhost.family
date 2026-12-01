@@ -1,0 +1,33 @@
+#cloud-config
+# =============================================================================
+# selfhost.family installer
+#
+# You don't paste this file. In Hetzner's "Cloud config" box you paste ONE line:
+#
+#     #include https://selfhost.family/install
+#
+# cloud-init fetches this file from that address and runs it on first boot:
+#   1. installs Docker, Tailscale and a few tools
+#   2. downloads the family stack to /opt/family-stack
+#   3. starts the browser setup on https://<server IP>
+# Then open http://<server IP> in your browser and follow the steps.
+# =============================================================================
+
+package_update: true
+packages:
+  - ca-certificates
+  - curl
+  - git
+  - jq
+  - python3
+  - sshpass
+  - ufw
+  - openssh-client
+
+runcmd:
+  - [bash, -c, "curl -fsSL https://get.docker.com | sh"]
+  - [bash, -c, "curl -fsSL https://tailscale.com/install.sh | sh"]
+  - [bash, -c, "mkdir -p /opt/family-stack && curl -fsSL https://selfhost.family/bundle.tar.gz | tar -xz -C /opt/family-stack --strip-components=1"]
+  - [bash, /opt/family-stack/setup/bootstrap.sh]
+
+final_message: "selfhost.family is ready: open http://<this server's IP address> in your browser to finish setup."

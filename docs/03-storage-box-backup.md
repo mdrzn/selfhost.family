@@ -65,7 +65,7 @@ rm -rf restore-test/
 
 If that worked, your backups are real.
 
-## Full disaster restore (after a CX22 dies)
+## Full disaster restore (after the server dies)
 
 Worst case: server gone, but Storage Box and `RESTIC_PASSWORD` still
 known.

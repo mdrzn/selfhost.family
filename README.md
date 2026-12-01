@@ -1,17 +1,78 @@
 # selfhost.family — Family Stack
 
-One opinionated self-hosted bundle that replaces iCloud+, Google One,
-Dropbox Family, 1Password Families, Plex, and Audible — on a €5/mo
-Hetzner CX22 + €3.50/mo Hetzner Storage Box.
+Your family's photos, files and passwords on a server you control, with an
+encrypted backup every night. Google Photos, Drive, a password manager,
+a movie server, audiobooks and ad blocking, all open source.
 
-Visit [selfhost.family](https://selfhost.family) for the full pitch
-and articles.
+Visit [selfhost.family](https://selfhost.family) for the overview.
+
+---
+
+## Install in three steps, no command line
+
+> **Status:** the browser setup is new (December 2026) and has not yet been
+> run end to end on a real server. Please report anything that breaks.
+
+1. **Create the server.** In the [Hetzner Console](https://console.hetzner.com),
+   add a server: Ubuntu 24.04, type **CX33** (4 vCPU, 8 GB RAM; if it's sold
+   out, pick any type with 8 GB RAM). In the **Cloud config** box paste one line:
+
+   ```
+   #include https://selfhost.family/install
+   ```
+
+2. **Open the setup page.** After about 5 minutes, open `http://<server IP>`
+   in your browser and follow the steps: claim the server, connect a Hetzner
+   Storage Box for backups, connect Tailscale, install. The install takes
+   5 to 15 minutes.
+
+3. **Add each phone.** Install Tailscale and Immich, sign in, and turn on
+   photo backup.
+
+No domain and no DNS: the apps are published only to your family's devices
+through [Tailscale](https://tailscale.com) (free for up to 6 people).
+
+### What the installer does
+
+The line above makes [cloud-init](https://cloud-init.io) fetch
+[`setup/cloud-init.yaml`](./setup/cloud-init.yaml) on first boot. Read it, and
+the two scripts it runs, before you trust it:
+
+- [`setup/cloud-init.yaml`](./setup/cloud-init.yaml) installs Docker,
+  Tailscale and a few tools, then downloads this repository to `/opt/family-stack`.
+- [`setup/bootstrap.sh`](./setup/bootstrap.sh) closes the firewall except SSH
+  and the setup page, and starts the setup on `https://<server IP>` with a
+  Let's Encrypt certificate for the IP address.
+- [`setup/wizard.py`](./setup/wizard.py) is the setup page itself (Python
+  standard library only). It writes `.env`, starts the apps, publishes them
+  with `tailscale serve`, creates the admin accounts and initialises the
+  encrypted backup.
+
+**Security notes**
+
+- The first person to open the setup page can claim the server, and only
+  during the first 3 hours after it boots. Open it right after you create the server.
+- Passwords typed into the setup page travel over HTTPS. The Storage Box
+  password is used once to install a backup key and is not stored.
+- When setup is done, the page closes ports 80 and 443. Only SSH stays open
+  to the internet; the apps are reachable only through Tailscale.
+
+### What it costs
+
+Checked on 30 Nov 2026, prices excluding VAT:
+
+| | Monthly |
+|---|---|
+| Hetzner CX33 server (often sold out) | €8.99 |
+| Hetzner Storage Box, 1 TB, for backups | €3.20 |
+| Tailscale Personal, up to 6 people | free |
+| Domain | not needed |
 
 ---
 
 ## What's in the box
 
-| App | Replaces | URL after setup |
+| App | Replaces | Address after setup |
 |---|---|---|
 | **Homepage** | (the missing dashboard) | `home.YOURDOMAIN` |
 | **Immich** | Google Photos · iCloud Photos | `photos.YOURDOMAIN` |
@@ -26,29 +87,46 @@ and articles.
 | **Caddy** | (auto-TLS reverse proxy) | (background) |
 | **restic** | (encrypted off-site backup → Hetzner Storage Box) | (background) |
 
+### Optional add-on: media acquisition stack
+
+If you want Jellyfin to be a *true* Netflix replacement (family searches a
+show, it appears in their library), there's an opt-in add-on:
+
+| App | Replaces | URL after setup |
+|---|---|---|
+| **Jellyseerr** | Netflix's "what should I watch?" search UI | `requests.YOURDOMAIN` |
+| **Sonarr** + **Radarr** | (the part of Netflix where they pick what's in the library) | `tv.` / `movies.YOURDOMAIN` |
+| **Prowlarr** | indexer manager | `indexers.YOURDOMAIN` |
+| **qBittorrent** + **Gluetun** | download client behind a VPN | local-only |
+| **Bazarr** | automatic subtitles | `subtitles.YOURDOMAIN` |
+
+Run with: `docker compose -f docker-compose.yml -f docker-compose.media.yml up -d`
+
+Full setup + legal nuance: [`docs/06-media-stack.md`](./docs/06-media-stack.md).
+
 ---
 
-## What you'll need
-
-- **A Hetzner Cloud account** — buy a **CX22** server (2 vCPU · 4 GB RAM ·
-  40 GB SSD · €4.51/mo). For families >4 people or heavy Jellyfin
-  transcoding, consider **CX32** (€7.51/mo, 8 GB RAM).
-- **A Hetzner Storage Box** — for off-site encrypted backups
-  (€3.50/mo for 1 TB). Same Hetzner account.
-- **A domain you control** — any registrar works. We use Cloudflare for
-  DNS in our examples, but it's not required.
-- **~30 minutes** for the first deploy.
-
-Estimated monthly cost: **~€8/mo** all-in.
-
 ---
 
-## Quickstart
+## Manual setup with your own domain
+
+Prefer your own domain and public HTTPS addresses (`photos.yourdomain.com`)?
+The original command-line setup still works. It runs Caddy with Let's Encrypt
+on your subdomains.
+
+### What you'll need
+
+- **A Hetzner server** with 8 GB RAM, for example a **CX33**.
+- **A Hetzner Storage Box** for off-site encrypted backups.
+- **A domain you control.** Any registrar works.
+- **About 30 minutes** and comfort with SSH.
+
+### Steps
 
 > Full step-by-step is in [`docs/01-fresh-install.md`](./docs/01-fresh-install.md).
 
 ```bash
-# 1. SSH into your fresh CX22.
+# 1. SSH into your fresh server.
 
 # 2. Clone this repo.
 git clone https://github.com/mdrzn/selfhost.family /opt/family-stack
@@ -102,7 +180,7 @@ Let's Encrypt certs.
 
 ---
 
-## Tailscale — for accessing your stack from outside the house
+## Tailscale with the manual setup
 
 Tailscale is NOT in the docker-compose because mesh VPN works best
 host-installed. After setup runs:
@@ -201,14 +279,13 @@ Some things on purpose:
 
 ## Hardware sizing
 
-| Family | RAM headroom | Suggested |
-|---|---|---|
-| 2–4 people, photo library <200 GB, no 4K transcoding | OK on CX22 (4 GB) | **CX22 · €4.51/mo** |
-| Heavy photo libraries, 4K transcoding, >5 family members | Tight on CX22 | **CX32 · €7.51/mo (8 GB)** |
-| Multiple concurrent transcodes or RAW photo libraries | | **CPX31 · €13/mo (4 vCPU, 8 GB)** |
+The whole stack needs about 8 GB of RAM; Immich's face recognition is the
+hungriest part. A **CX33** (4 vCPU, 8 GB RAM, 80 GB disk, €8.99/mo excluding
+VAT on 30 Nov 2026) is the reference machine.
 
-For very large photo libraries, attach a [Hetzner Volume](https://docs.hetzner.com/cloud/volumes/overview)
-(€0.044/GB/mo, ext4) and bind-mount it at `./media/`.
+The 80 GB disk holds the system, the apps and a modest photo library. For a
+larger library, attach a [Hetzner Volume](https://docs.hetzner.com/cloud/volumes/overview)
+(priced per GB) and bind-mount it at `./data/immich/library` and `./media/`.
 
 ---
 
@@ -219,6 +296,7 @@ For very large photo libraries, attach a [Hetzner Volume](https://docs.hetzner.c
 - [`docs/03-storage-box-backup.md`](./docs/03-storage-box-backup.md) — backup verification + restore drill.
 - [`docs/04-google-photos-to-immich.md`](./docs/04-google-photos-to-immich.md) — bulk-migrate from Google Photos using `immich-go`.
 - [`docs/05-troubleshooting.md`](./docs/05-troubleshooting.md) — port 53 conflicts on Debian, Nextcloud trusted-domains errors, Immich first-boot, Let's Encrypt rate limits, etc.
+- [`docs/06-media-stack.md`](./docs/06-media-stack.md) — optional Sonarr/Radarr/Jellyseerr/qBittorrent/Gluetun add-on for making Jellyfin a real Netflix replacement.
 
 Stuck on something not in the docs? Open an issue:
 [github.com/mdrzn/selfhost.family/issues](https://github.com/mdrzn/selfhost.family/issues)
@@ -232,11 +310,8 @@ would be great but isn't required.
 
 ---
 
-## Built by humans, on Hetzner.
+## Built by humans, on Hetzner
 
 This bundle is opinionated and curated by [selfhost.family](https://selfhost.family).
-We don't earn affiliate revenue from Hetzner (their referral program closed
-to new partners in 2026) — we recommend them because there's nothing else
-this cheap in the EU.
-
-If you want it done for you, [the €149 setup service](https://selfhost.family/#pricing) is on the site.
+We earn nothing from Hetzner. The setup isn't tied to it either: the stack
+runs on any Ubuntu server with Docker, and the backup restores anywhere.

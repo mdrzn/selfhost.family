@@ -47,6 +47,9 @@ docker compose version >/dev/null 2>&1 || die "docker compose v2 not installed. 
 command -v openssl >/dev/null || die "openssl not installed (apt install openssl)"
 command -v ssh-keygen >/dev/null || die "ssh-keygen not installed (apt install openssh-client)"
 
+# Older .env files predate profiles: the manual setup always uses the domain + backup parts.
+grep -q '^COMPOSE_PROFILES=' .env || printf '\nCOMPOSE_PROFILES=domain,backup\n' >> .env
+
 # shellcheck disable=SC1091
 set -a; source .env; set +a
 
