@@ -94,9 +94,9 @@ show, it appears in their library), there's an opt-in add-on:
 
 | App | Replaces | URL after setup |
 |---|---|---|
-| **Jellyseerr** | Netflix's "what should I watch?" search UI | `requests.YOURDOMAIN` |
-| **Sonarr** + **Radarr** | (the part of Netflix where they pick what's in the library) | `tv.` / `movies.YOURDOMAIN` |
-| **Prowlarr** | indexer manager | `indexers.YOURDOMAIN` |
+| **Seerr** (formerly Jellyseerr) | Netflix's "what should I watch?" search UI | `requests.YOURDOMAIN` |
+| **Sonarr** + **Radarr** | (the part of Netflix where they pick what's in the library) | Tailscale only |
+| **Prowlarr** | indexer manager | Tailscale only |
 | **qBittorrent** + **Gluetun** | download client behind a VPN | local-only |
 | **Bazarr** | automatic subtitles | `subtitles.YOURDOMAIN` |
 
@@ -296,7 +296,7 @@ larger library, attach a [Hetzner Volume](https://docs.hetzner.com/cloud/volumes
 - [`docs/03-storage-box-backup.md`](./docs/03-storage-box-backup.md) — backup verification + restore drill.
 - [`docs/04-google-photos-to-immich.md`](./docs/04-google-photos-to-immich.md) — bulk-migrate from Google Photos using `immich-go`.
 - [`docs/05-troubleshooting.md`](./docs/05-troubleshooting.md) — port 53 conflicts on Debian, Nextcloud trusted-domains errors, Immich first-boot, Let's Encrypt rate limits, etc.
-- [`docs/06-media-stack.md`](./docs/06-media-stack.md) — optional Sonarr/Radarr/Jellyseerr/qBittorrent/Gluetun add-on for making Jellyfin a real Netflix replacement.
+- [`docs/06-media-stack.md`](./docs/06-media-stack.md) — optional Sonarr/Radarr/Seerr/qBittorrent/Gluetun add-on for making Jellyfin a real Netflix replacement.
 
 Stuck on something not in the docs? Open an issue:
 [github.com/mdrzn/selfhost.family/issues](https://github.com/mdrzn/selfhost.family/issues)

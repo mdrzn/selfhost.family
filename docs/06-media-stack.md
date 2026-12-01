@@ -51,11 +51,11 @@ DVD rips and public-domain content. That's a real, valuable use case.
 |---|---|---|
 | **Gluetun** | VPN container — qBittorrent runs inside it for kill-switch protection | (no UI) |
 | **qBittorrent** | Actual download client | `localhost:8080` (or via Tailscale only — don't expose publicly) |
-| **Prowlarr** | Manages your indexers (search sources) | `indexers.YOURDOMAIN` |
-| **Sonarr** | TV-show automation — "monitor this show, grab new episodes" | `tv.YOURDOMAIN` |
-| **Radarr** | Movie automation | `movies.YOURDOMAIN` |
-| **Jellyseerr** | Family-facing request UI (looks like Netflix search) | `requests.YOURDOMAIN` |
-| **Bazarr** | Automatic subtitle download in your language | `subtitles.YOURDOMAIN` |
+| **Prowlarr** | Manages your indexers (search sources) | Tailscale only, port 8453 |
+| **Sonarr** | TV-show automation — "monitor this show, grab new episodes" | Tailscale only, port 8451 |
+| **Radarr** | Movie automation | Tailscale only, port 8452 |
+| **Seerr** (formerly Jellyseerr) | Family-facing request UI (looks like Netflix search) | `requests.YOURDOMAIN` |
+| **Bazarr** | Automatic subtitle download in your language | Tailscale only, port 8454 |
 
 ---
 
@@ -100,20 +100,29 @@ docker compose -f docker-compose.yml -f docker-compose.media.yml up -d
 
 This brings up the new containers alongside everything else.
 
-### 4. Wire up Caddy routes
+### 4. Reach the apps
+
+With your own domain, nothing to edit: `caddy/Caddyfile` already ends with
+`import Caddyfile.media*`, and `docker-compose.media.yml` mounts that file
+into Caddy. Point a DNS record for `requests.YOURDOMAIN` at the server and
+restart Caddy:
 
 ```bash
-# In your Caddyfile, append:
-import Caddyfile.media
-
-# Then:
-docker compose restart caddy
+docker compose -f docker-compose.yml -f docker-compose.media.yml up -d caddy
 ```
 
-Caddy will provision Let's Encrypt certs for `requests.YOURDOMAIN`,
-`tv.YOURDOMAIN`, `movies.YOURDOMAIN`, `indexers.YOURDOMAIN`,
-`subtitles.YOURDOMAIN`. Don't add `downloads.YOURDOMAIN` (qBittorrent)
-— access that via Tailscale only.
+Only the Seerr request page is public. The admin UIs control downloads and
+Bazarr has no login by default, so publish them to your Tailscale devices
+only (this is also how the request page works in a Tailscale-only setup):
+
+```bash
+tailscale serve --bg --https=8450 http://127.0.0.1:5055   # Seerr
+tailscale serve --bg --https=8451 http://127.0.0.1:8989   # Sonarr
+tailscale serve --bg --https=8452 http://127.0.0.1:7878   # Radarr
+tailscale serve --bg --https=8453 http://127.0.0.1:9696   # Prowlarr
+tailscale serve --bg --https=8454 http://127.0.0.1:6767   # Bazarr
+tailscale serve --bg --https=8455 http://127.0.0.1:8080   # qBittorrent
+```
 
 ### 5. Initial config (one-time, ~20 minutes)
 
@@ -127,8 +136,8 @@ The configuration order matters:
 3. **Sonarr** — add qBittorrent as the download client, add Prowlarr
    as the indexer source, set the root folder to `/tv`.
 4. **Radarr** — same as Sonarr but with `/movies`.
-5. **Jellyseerr** — add Sonarr + Radarr + Jellyfin as services. Family
-   members log in with their Jellyfin credentials.
+5. **Seerr** — add Jellyfin (`http://jellyfin:8096`), Sonarr and Radarr as
+   services. Family members log in with their Jellyfin credentials.
 
 [TRaSH-Guides](https://trash-guides.info/) is the canonical reference for
 configuring all of this. Their quality profile recommendations are gold
@@ -149,7 +158,7 @@ Mom on her phone:                                Server:
   https://requests.YOURDOMAIN
   ↓ search "Severance"
   ↓ click Request
-                                                Jellyseerr → Sonarr
+                                                Seerr → Sonarr    
                                                 Sonarr → Prowlarr → indexers
                                                 Indexer returns torrent link
                                                 Sonarr → qBittorrent (via VPN)
@@ -209,7 +218,7 @@ docker compose exec qbittorrent curl -s https://am.i.mullvad.net/json
 - **Live TV** (Hulu Live, YouTube TV equivalents) — not in scope.
 - **Sports streaming with low latency** — torrents are always behind.
 - **Family-shared accounts with kids' profiles** — Jellyfin handles
-  per-user profiles, but you set those up in Jellyfin, not Jellyseerr.
+  per-user profiles, but you set those up in Jellyfin, not Seerr.
 
 ---
 

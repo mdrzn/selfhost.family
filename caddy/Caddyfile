@@ -87,3 +87,9 @@ status.{$DOMAIN} {
     encode zstd gzip
     reverse_proxy 127.0.0.1:3002
 }
+
+# ============================================================================
+# Optional media add-on (docker-compose.media.yml mounts Caddyfile.media).
+# Without the add-on nothing matches and Caddy only logs a warning.
+# ============================================================================
+import Caddyfile.media*

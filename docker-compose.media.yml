@@ -10,13 +10,15 @@
 #   prowlarr       indexer manager (where to search for content)
 #   sonarr         TV shows monitor + auto-download
 #   radarr         movies monitor + auto-download
-#   jellyseerr     family-friendly request UI (looks like Netflix search)
+#   seerr          family-friendly request page (formerly Jellyseerr)
 #   bazarr         automatic subtitle download
 #
 # Architecture:
 #   - qBittorrent runs INSIDE gluetun's network namespace. If the VPN drops,
 #     qBittorrent loses internet — no leaks.
-#   - All HTTP UIs are bound to 127.0.0.1; Caddy proxies them to subdomains.
+#   - All HTTP UIs are bound to 127.0.0.1. With a domain, Caddy publishes only
+#     the Seerr request page (caddy/Caddyfile.media); the admin UIs stay on
+#     Tailscale (`tailscale serve`, see docs/06-media-stack.md).
 #   - Media files land in ./media/movies/ and ./media/tv/ — picked up by
 #     Jellyfin (already in the core bundle) for playback.
 #
@@ -138,19 +140,41 @@ services:
       - ./media/downloads:/downloads
 
   # ---------------------------------------------------------------------------
-  # Jellyseerr — family-friendly request UI. Mom searches "Bluey", clicks
-  # request, Sonarr picks it up, qBittorrent fetches it, Jellyfin plays it.
+  # Seerr — family-friendly request page (Jellyseerr and Overseerr merged into
+  # Seerr). Mom searches "Bluey", clicks request, Sonarr picks it up,
+  # qBittorrent fetches it, Jellyfin plays it.
+  # The image runs as UID 1000 and has no init process of its own, hence
+  # `init: true` and the one-shot seerr-perms container that hands it the folder.
+  # An old ./data/jellyseerr folder can be renamed to ./data/seerr: Seerr
+  # migrates it on first start.
   # ---------------------------------------------------------------------------
-  jellyseerr:
-    image: fallenbagel/jellyseerr:latest
-    container_name: jellyseerr
+  seerr-perms:
+    image: alpine:3
+    container_name: seerr-perms
+    command: ["chown", "-R", "1000:1000", "/config"]
+    volumes:
+      - ./data/seerr:/config
+
+  seerr:
+    image: ghcr.io/seerr-team/seerr:latest
+    container_name: seerr
+    init: true
     <<: *restart-policy
+    depends_on:
+      seerr-perms:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:5055:5055"
     environment:
       <<: *tz
     volumes:
-      - ./data/jellyseerr:/app/config
+      - ./data/seerr:/app/config
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/settings/public || exit 1"]
+      start_period: 20s
+      timeout: 3s
+      interval: 15s
+      retries: 3
 
   # ---------------------------------------------------------------------------
   # Bazarr — automatic subtitle download in your family's language.
@@ -169,3 +193,11 @@ services:
       - ./data/bazarr:/config
       - ./media/movies:/movies
       - ./media/tv:/tv
+
+  # ---------------------------------------------------------------------------
+  # Caddy (domain setups only): mount the media routes next to the main
+  # Caddyfile, which imports them with `import Caddyfile.media*`.
+  # ---------------------------------------------------------------------------
+  caddy:
+    volumes:
+      - ./caddy/Caddyfile.media:/etc/caddy/Caddyfile.media:ro
