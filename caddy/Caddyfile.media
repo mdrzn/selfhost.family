@@ -1,0 +1,40 @@
+# =============================================================================
+# Caddy routes for the OPTIONAL media stack.
+# Append to your main Caddyfile (or import it):
+#   In Caddyfile, add at the end:   import Caddyfile.media
+# Then restart caddy: docker compose restart caddy
+# =============================================================================
+
+# Family-facing request UI — give family members the URL, they request shows
+requests.{$DOMAIN} {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:5055
+}
+
+# Admin / power-user UIs — keep these less prominent or skip in family-facing setups
+tv.{$DOMAIN} {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8989
+}
+
+movies.{$DOMAIN} {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:7878
+}
+
+indexers.{$DOMAIN} {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:9696
+}
+
+subtitles.{$DOMAIN} {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:6767
+}
+
+# qBittorrent — generally you don't want this public. Access via Tailscale only.
+# Uncomment ONLY if you understand the implications.
+# downloads.{$DOMAIN} {
+#     encode zstd gzip
+#     reverse_proxy 127.0.0.1:8080
+# }

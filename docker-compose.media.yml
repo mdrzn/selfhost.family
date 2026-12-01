@@ -1,0 +1,171 @@
+# =============================================================================
+# selfhost.family — OPTIONAL media acquisition stack
+#
+# Run alongside the core bundle:
+#   docker compose -f docker-compose.yml -f docker-compose.media.yml up -d
+#
+# What's inside:
+#   gluetun        VPN container — qbittorrent's traffic goes through it
+#   qbittorrent    download client (routed through gluetun's network)
+#   prowlarr       indexer manager (where to search for content)
+#   sonarr         TV shows monitor + auto-download
+#   radarr         movies monitor + auto-download
+#   jellyseerr     family-friendly request UI (looks like Netflix search)
+#   bazarr         automatic subtitle download
+#
+# Architecture:
+#   - qBittorrent runs INSIDE gluetun's network namespace. If the VPN drops,
+#     qBittorrent loses internet — no leaks.
+#   - All HTTP UIs are bound to 127.0.0.1; Caddy proxies them to subdomains.
+#   - Media files land in ./media/movies/ and ./media/tv/ — picked up by
+#     Jellyfin (already in the core bundle) for playback.
+#
+# LEGAL: You are responsible for the content you acquire. In most jurisdictions,
+# downloading copyrighted material you don't own is illegal. Use this stack
+# for: public-domain content (Librivox, Internet Archive), your own owned
+# digital copies, legal streaming alternatives (some torrent sites distribute
+# permissibly-licensed content). docs/06-media-stack.md has the full nuance.
+# =============================================================================
+
+name: family-stack
+
+x-restart: &restart-policy
+  restart: unless-stopped
+
+x-tz: &tz
+  TZ: ${TZ:-UTC}
+
+services:
+  # ---------------------------------------------------------------------------
+  # Gluetun — VPN container. qBittorrent runs in this network namespace.
+  # Configure via .env: VPN_PROVIDER, VPN_USER, VPN_PASS, etc.
+  # Supported providers: mullvad, protonvpn, nordvpn, pia, surfshark, ...
+  # See: https://github.com/qdm12/gluetun-wiki
+  # ---------------------------------------------------------------------------
+  gluetun:
+    image: qmcgaw/gluetun:latest
+    container_name: gluetun
+    <<: *restart-policy
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      <<: *tz
+      VPN_SERVICE_PROVIDER: ${VPN_PROVIDER:-mullvad}
+      VPN_TYPE: ${VPN_TYPE:-wireguard}
+      WIREGUARD_PRIVATE_KEY: ${VPN_WIREGUARD_PRIVATE_KEY:-}
+      WIREGUARD_ADDRESSES: ${VPN_WIREGUARD_ADDRESSES:-}
+      SERVER_COUNTRIES: ${VPN_COUNTRIES:-Netherlands,Germany,Switzerland}
+      # OpenVPN fallback (if VPN_TYPE=openvpn):
+      OPENVPN_USER: ${VPN_USER:-}
+      OPENVPN_PASSWORD: ${VPN_PASS:-}
+    ports:
+      - "127.0.0.1:8080:8080"   # qBittorrent web UI (proxied through gluetun)
+    volumes:
+      - ./data/gluetun:/gluetun
+
+  # ---------------------------------------------------------------------------
+  # qBittorrent — runs inside gluetun's net namespace. No internet if VPN drops.
+  # ---------------------------------------------------------------------------
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    <<: *restart-policy
+    network_mode: "service:gluetun"
+    depends_on:
+      - gluetun
+    environment:
+      <<: *tz
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      WEBUI_PORT: 8080
+    volumes:
+      - ./data/qbittorrent:/config
+      - ./media/downloads:/downloads
+
+  # ---------------------------------------------------------------------------
+  # Prowlarr — indexer manager. Talks to Sonarr/Radarr to feed them search
+  # results. You add your free public indexers here.
+  # ---------------------------------------------------------------------------
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    <<: *restart-policy
+    ports:
+      - "127.0.0.1:9696:9696"
+    environment:
+      <<: *tz
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+    volumes:
+      - ./data/prowlarr:/config
+
+  # ---------------------------------------------------------------------------
+  # Sonarr — TV show monitor. "I want to watch X" → it auto-downloads + organizes.
+  # ---------------------------------------------------------------------------
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    <<: *restart-policy
+    ports:
+      - "127.0.0.1:8989:8989"
+    environment:
+      <<: *tz
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+    volumes:
+      - ./data/sonarr:/config
+      - ./media/tv:/tv
+      - ./media/downloads:/downloads
+
+  # ---------------------------------------------------------------------------
+  # Radarr — Movies monitor. Same idea as Sonarr but for movies.
+  # ---------------------------------------------------------------------------
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    <<: *restart-policy
+    ports:
+      - "127.0.0.1:7878:7878"
+    environment:
+      <<: *tz
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+    volumes:
+      - ./data/radarr:/config
+      - ./media/movies:/movies
+      - ./media/downloads:/downloads
+
+  # ---------------------------------------------------------------------------
+  # Jellyseerr — family-friendly request UI. Mom searches "Bluey", clicks
+  # request, Sonarr picks it up, qBittorrent fetches it, Jellyfin plays it.
+  # ---------------------------------------------------------------------------
+  jellyseerr:
+    image: fallenbagel/jellyseerr:latest
+    container_name: jellyseerr
+    <<: *restart-policy
+    ports:
+      - "127.0.0.1:5055:5055"
+    environment:
+      <<: *tz
+    volumes:
+      - ./data/jellyseerr:/app/config
+
+  # ---------------------------------------------------------------------------
+  # Bazarr — automatic subtitle download in your family's language.
+  # ---------------------------------------------------------------------------
+  bazarr:
+    image: lscr.io/linuxserver/bazarr:latest
+    container_name: bazarr
+    <<: *restart-policy
+    ports:
+      - "127.0.0.1:6767:6767"
+    environment:
+      <<: *tz
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+    volumes:
+      - ./data/bazarr:/config
+      - ./media/movies:/movies
+      - ./media/tv:/tv
