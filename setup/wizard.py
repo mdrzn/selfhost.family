@@ -630,7 +630,7 @@ def p_done(state):
 <h2>Keep these safe</h2>{restic}
 <p style="margin-top:14px"><b>Password manager admin token</b> (rarely needed):</p><div class="secret">{esc(env.get("VAULTWARDEN_ADMIN_TOKEN"))}</div>
 <h2>Optional: block ads on every device</h2>
-<p>In the Tailscale admin, open DNS → Nameservers → Add nameserver → Custom, enter <code>{esc(ts['ip'])}</code> and switch on <b>Override local DNS</b>.</p>
+<p>In the Tailscale admin, open DNS → Nameservers → Add nameserver → Custom, enter <code>{esc(ts['ip'])}</code> and switch on <b>Override DNS servers</b>.</p>
 <p class="hint">Setup panel from now on: <code>https://{esc(dns)}:{PANEL_PORT}</code></p>""", step=4)
 
 
