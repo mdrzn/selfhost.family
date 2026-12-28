@@ -1,4 +1,4 @@
-# selfhost.family — Family Stack
+# selfhost.family — Family Stack <a href="https://github.com/mdrzn/selfhost.family/releases"><img align="right" height="20" src="https://shieldcn.dev/github/downloads-all/mdrzn/selfhost.family.svg?split=true&amp;label=downloads" alt="Release downloads"></a>
 
 Your family's photos, files and passwords on a server you control, with an
 encrypted backup every night. Google Photos, Drive, a password manager,
@@ -315,5 +315,3 @@ others, share your changes under the same license; a PR back is always welcome.
 This bundle is opinionated and curated by [selfhost.family](https://selfhost.family).
 We earn nothing from Hetzner. The setup isn't tied to it either: the stack
 runs on any Ubuntu server with Docker, and the backup restores anywhere.
-
-<a href="https://github.com/mdrzn/selfhost.family/releases"><img height="20" src="https://shieldcn.dev/github/downloads-all/mdrzn/selfhost.family.svg?split=true&amp;label=downloads" alt="Release downloads"></a>
