@@ -1,4 +1,4 @@
-# selfhost.family — Family Stack <a href="https://github.com/mdrzn/selfhost.family/releases"><img align="right" height="20" src="https://shieldcn.dev/github/downloads-all/mdrzn/selfhost.family.svg?split=true&amp;label=downloads" alt="Release downloads"></a>
+# <a href="https://github.com/mdrzn/selfhost.family/releases"><img align="right" height="20" src="https://shieldcn.dev/github/downloads-all/mdrzn/selfhost.family.svg?split=true&amp;label=downloads" alt="Release downloads"></a> <a href="README.it.md" title="Italiano"><img align="right" width="22" height="22" src="https://github.githubassets.com/images/icons/emoji/unicode/1f1ee-1f1f9.png?v8" alt="IT"></a><a href="README.md" title="English"><img align="right" width="22" height="22" src="https://github.githubassets.com/images/icons/emoji/unicode/1f1ec-1f1e7.png?v8" alt="EN"></a>&nbsp; selfhost.family — Family Stack
 
 Your family's photos, files and passwords on a server you control, with an
 encrypted backup every night. Google Photos, Drive, a password manager,
